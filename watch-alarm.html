@@ -68,9 +68,9 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.65rem;margin:0;line-
 /* 次のアラーム画面（最初に表示。左へスワイプで設定画面へ） */
 .home{position:fixed;inset:0;z-index:20;height:100dvh;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;text-align:center;
   padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px));
-  transition:transform .3s ease;touch-action:pan-y;will-change:transform}
+  transition:transform .3s ease;touch-action:pan-y}
 .home.away{transform:translateX(-100%)}
-.home.drag{transition:none}
+.home.drag{transition:none;will-change:transform}
 .home .hl{font-family:var(--f-display);font-weight:700;font-size:1.05rem;color:var(--muted);letter-spacing:.04em}
 .home .nd{margin-top:18px;font-family:var(--f-display);font-weight:700;font-size:1.6rem}
 .home .nd.sat{color:var(--on)} .home .nd.sun{color:var(--danger)}
@@ -814,59 +814,76 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   });
   render();
 })();
-/* 押した位置のずれ防止（Ver.1.19）
-   キーボードの表示・画面の回転・ショートカットからの復帰で、iPhone がページ全体を少しずらしたままにすることがあり、
-   見た目と押せる位置がずれる。ページ全体がずれたら、すぐ元（0,0）に戻す。 */
+/* 画面復帰・回転処理：連続イベントをまとめ、予約数を一定に保つ。 */
 (()=>{
   const typing=()=>{const e=document.activeElement;return !!e&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)};
-  const fix=()=>{if(typing())return; /* 入力中はキーボードで欄が隠れないよう触らない */
-    if(window.scrollX||window.scrollY)window.scrollTo(0,0)};
-  const later=()=>{fix();setTimeout(fix,100);setTimeout(fix,400)};
-  window.addEventListener("scroll",fix,{passive:true});
-  window.addEventListener("resize",later);
-  window.addEventListener("orientationchange",later);
-  window.addEventListener("pageshow",later);
-  document.addEventListener("focusout",later);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)later()});
-  if(window.visualViewport){visualViewport.addEventListener("resize",later);visualViewport.addEventListener("scroll",later)}
-})();
-/* 横向き対策（Ver.1.22）：iPhoneを横にしたら、ページ全体を逆向きに回して縦向きの見た目を保つ */
-(()=>{
-  const set=()=>{
+  let frame=0,settle=0;
+  function updateViewport(){
+    frame=0;
+    if(document.hidden)return;
+    if(!typing()&&(window.scrollX||window.scrollY))window.scrollTo(0,0);
     const land=window.innerWidth>window.innerHeight;
-    let a=(screen.orientation&&typeof screen.orientation.angle==="number")?screen.orientation.angle:(typeof window.orientation==="number"?window.orientation:90);
-    a=((a%360)+360)%360;
+    let angle=(screen.orientation&&typeof screen.orientation.angle==="number")?screen.orientation.angle:(typeof window.orientation==="number"?window.orientation:90);
+    angle=((angle%360)+360)%360;
     const r=document.documentElement.classList;
-    r.toggle("rotL",land&&a!==270);
-    r.toggle("rotR",land&&a===270);
-  };
-  set();
-  window.addEventListener("resize",set);
-  window.addEventListener("orientationchange",()=>{set();setTimeout(set,200)});
-  if(screen.orientation)screen.orientation.addEventListener("change",set);
+    const left=land&&angle!==270,right=land&&angle===270;
+    if(r.contains("rotL")!==left)r.toggle("rotL",left);
+    if(r.contains("rotR")!==right)r.toggle("rotR",right);
+  }
+  function scheduleViewport(){
+    if(document.hidden)return;
+    if(!frame)frame=requestAnimationFrame(updateViewport);
+    clearTimeout(settle);
+    settle=setTimeout(()=>{settle=0;if(!frame)frame=requestAnimationFrame(updateViewport)},200);
+  }
+  window.addEventListener("scroll",scheduleViewport,{passive:true});
+  window.addEventListener("resize",scheduleViewport);
+  window.addEventListener("orientationchange",scheduleViewport);
+  window.addEventListener("pageshow",scheduleViewport);
+  document.addEventListener("focusout",scheduleViewport);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){cancelAnimationFrame(frame);frame=0;clearTimeout(settle);settle=0}
+    else scheduleViewport();
+  });
+  if(window.visualViewport){visualViewport.addEventListener("resize",scheduleViewport);visualViewport.addEventListener("scroll",scheduleViewport)}
+  if(screen.orientation)screen.orientation.addEventListener("change",scheduleViewport);
+  scheduleViewport();
 })();
-/* 新しい版の自動読み込み
-   GitHub Pages はページを最大10分間 iPhone 側に残すため、開いたとき・裏から戻ったときに
-   最新版を取りに行き（取ったものは iPhone 側の写しも置き換える）、版が違えば1回だけ読み込み直す。
-   ページを変更したら APP_VER も必ず書き換えること。 */
+/* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
+   強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-11-20-updated-notice1";
-  let last=0;
+  const APP_VER="2026-11-23-stability1";
+  const RELOAD_KEY="watchAlarm.versionReloadGuard";
+  let last=0,inFlight=false;
+  function canReload(){
+    if(document.hidden)return false;
+    const active=document.activeElement;
+    if(active&&/^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName))return false;
+    if(document.querySelector(".alarm.editing"))return false;
+    const box=document.getElementById("importBox");if(box&&!box.hidden)return false;
+    try{const saved=JSON.parse(localStorage.getItem("watchAlarm.v1")||"null");return !!saved&&!saved.dirty&&!saved.bulk}
+    catch(e){return false}
+  }
   async function checkVer(){
     const now=Date.now();
-    if(now-last<20000)return;
-    last=now;
+    if(inFlight||document.hidden||now-last<60000)return;
+    last=now;inFlight=true;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),8000);
     try{
-      const r=await fetch(location.pathname,{cache:"reload"});
+      const url=new URL(location.href);url.searchParams.delete("wa_ver");url.searchParams.set("wa_check",String(now));
+      const r=await fetch(url.href,{cache:"no-store",signal:controller.signal});
       if(!r.ok)return;
       const m=(await r.text()).match(/const APP_VER="([^"]+)"/);
-      if(!m||m[1]===APP_VER)return;
-      let prev=0;
-      try{prev=+sessionStorage.getItem("watchAlarm.verReload")||0}catch(e){}
-      if(now-prev<60000)return; /* 読み込み直しの繰り返しを防ぐ */
-      try{sessionStorage.setItem("watchAlarm.verReload",String(now))}catch(e){}
-      location.reload();
+      if(!m||m[1]===APP_VER||!canReload())return;
+      let previous;
+      try{previous=JSON.parse(localStorage.getItem(RELOAD_KEY)||"null")}catch(e){return}
+      if(previous&&previous.target===m[1]&&now-previous.at<21600000)return;
+      try{localStorage.setItem(RELOAD_KEY,JSON.stringify({target:m[1],at:now}))}catch(e){return}
+      const next=new URL(location.href);next.searchParams.delete("wa_check");next.searchParams.set("wa_ver",m[1]);
+      location.replace(next.href);
     }catch(e){}
+    finally{clearTimeout(timeout);inFlight=false}
   }
   checkVer();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
@@ -876,4 +893,3 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 
 </body>
 </html>
-
