@@ -701,12 +701,13 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       /* ウィジェット用：ONのアラーム全件（曜日と時刻） */
       widget:JSON.stringify({on:cur.filter(a=>a.on).map(a=>({day:a.day,time:a.time}))})};
   }
-  function apply(full,mirror=false){
+  function apply(full,mirror=false,notifyUnchanged=false){
     dropFresh();editing=null;armed=null;
     const pl=payload(full,mirror);
     if(!mirror&&!full&&!pl.alarms.length&&!pl.removed.length){
       st.dirty=false;st.removed=[];render();
-      toast("前回の反映から変更はありません。時計アプリと食い違う場合は「全件を送り直す」を押してください。");return}
+      if(notifyUnchanged)alert("特に変更点はありません");
+      else toast("前回の反映から変更はありません。時計アプリと食い違う場合は「全件を送り直す」を押してください。");return}
     const msg=mirror?`全${pl.alarms.length}件を完全同期に送ります。Watch Alarmにないアラームは削除されます。`:`${pl.alarms.length}件の作成・ON/OFFと${pl.removed.length}件の削除を時計アプリに送ります。`;
     sendPayload(pl,()=>{st.dirty=false;st.removed=[];st.synced=snapOf(st.alarms);render();toast(msg)},toast);
   }
@@ -763,7 +764,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     sendPayload(pl,()=>{st.bulk="recreate";save();renderBulk()},bulkFail);
   });
   renderBulk();
-  $("applyBtn").addEventListener("click",()=>apply(false));
+  $("applyBtn").addEventListener("click",()=>apply(false,false,true));
   $("fullSyncBtn").addEventListener("click",()=>apply(true,true));
   /* 反映方法：auto＝操作のたびに自動で反映（都度修正）、batch＝「時計アプリに反映」でまとめて反映 */
   if(st.mode!=="batch")st.mode="auto";
@@ -852,7 +853,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-11-23-stability1";
+  const APP_VER="2026-12-03-no-change-alert1";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
