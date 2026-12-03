@@ -2,5 +2,5 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Watch Alarm</title><style>html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#eaf5e9;color:#151615}body{display:grid;place-items:center}.notice{background:white;border-radius:18px;padding:28px 32px;box-shadow:0 8px 30px #0002;font-size:22px;font-weight:600;max-width:80%;box-sizing:border-box}</style></head><body><div class="notice" id="notice">変更完了しました</div><script>
 const notice=document.getElementById('notice');
 try{const message=decodeURIComponent(location.hash.slice(1));if(message)notice.textContent=message;}catch(_){}
-requestAnimationFrame(()=>requestAnimationFrame(()=>{setTimeout(()=>{notice.hidden=true;},500);}));
+requestAnimationFrame(()=>requestAnimationFrame(()=>{setTimeout(()=>{notice.hidden=true;if(new URLSearchParams(location.search).get("auto")==="1")location.href="webapp://isobem1969.github.io/watch-alarm/watch-alarm.html";},500);}));
 </script></body></html>
