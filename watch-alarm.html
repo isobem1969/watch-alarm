@@ -472,10 +472,10 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   completionNotice.style.cssText="position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:10000;max-width:90vw;box-sizing:border-box;padding:20px 24px;border:1px solid #bbb;border-radius:14px;background:#fff;color:#111;font-size:20px;font-weight:600;text-align:center;box-shadow:0 4px 24px #0003;pointer-events:none";
   document.body.appendChild(completionNotice);
   function receiveCompletion(){
-    if(document.hidden||(location.hash!=="#wa-completed"&&new URLSearchParams(location.search).get("wa_completed")!=="1"))return;
+    if(document.hidden||location.hash!=="#wa-completed")return;
     let pending;
     try{pending=JSON.parse(localStorage.getItem(COMPLETION_PENDING_KEY)||"null");localStorage.removeItem(COMPLETION_PENDING_KEY)}catch(_){}
-    try{const completedUrl=new URL(location.href);completedUrl.hash="";completedUrl.searchParams.delete("wa_completed");history.replaceState(null,"",completedUrl.pathname+completedUrl.search)}catch(_){}
+    try{history.replaceState(null,"",location.pathname+location.search)}catch(_){}
     if(!pending||typeof pending.created!=="number"||Date.now()-pending.created<0||Date.now()-pending.created>30*60*1000)return;
     completionNotice.textContent=pending.bulkDelete?"削除処理が終了しました。続けて作り直してください。":"変更完了しました。";
     clearTimeout(completionTimer);
@@ -488,15 +488,6 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   window.addEventListener("pageshow",receiveCompletion);
   document.addEventListener("visibilitychange",receiveCompletion);
   receiveCompletion();
-
-  const completionDebug=document.createElement("div");
-  completionDebug.style.cssText="position:fixed;top:110px;left:12px;right:12px;z-index:20000;background:#fff;color:#111;border:1px solid #999;padding:8px;font-size:12px;overflow-wrap:anywhere";
-  document.body.appendChild(completionDebug);
-  function completionDiagnostic(){completionDebug.textContent="検証版：URL="+location.href+" ／送信記録="+(localStorage.getItem(COMPLETION_PENDING_KEY)||"なし");}
-  completionDiagnostic();
-  window.addEventListener("pageshow",completionDiagnostic);
-  window.addEventListener("focus",completionDiagnostic);
-  document.addEventListener("visibilitychange",completionDiagnostic);
   const check='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
   let armed=null;
   let editing=null;
@@ -890,7 +881,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-04-completion-diagnostic2";
+  const APP_VER="2026-12-04-completion-clean3";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
