@@ -4,8 +4,6 @@
 <body><div class="notice" id="notice" role="status">変更しました</div><script>
 const notice=document.getElementById("notice");
 try{const message=decodeURIComponent(location.hash.slice(1));if(message&&message.includes("削除処理")){notice.textContent=message;notice.style.height="auto";notice.style.minHeight="56px";notice.style.whiteSpace="normal";notice.style.padding="16px 20px"}}catch(_){}
-requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{
- notice.hidden=true;
-
-},500)));
+// Keep the success notice visible until the native shortcut returns to Watch Alarm.
+// Dismissing it earlier leaves an empty page while the shortcut is still waiting.
 </script></body></html>
