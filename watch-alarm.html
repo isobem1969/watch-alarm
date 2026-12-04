@@ -469,7 +469,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   completionNotice.id="completionNotice";
   completionNotice.hidden=true;
   completionNotice.setAttribute("role","status");
-  completionNotice.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:80vw;height:168px;box-sizing:border-box;padding:0 20px;border:8px solid #1976D2;border-radius:14px;background:#E3F2FD;color:#111;font-size:20px;font-weight:600;line-height:24px;text-align:center;align-content:center;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.42);pointer-events:none";
+  completionNotice.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:80vw;height:168px;box-sizing:border-box;padding:0 20px;border:8px solid #1976D2;border-radius:14px;background:#E3F2FD;color:#111;font-size:30px;font-weight:600;line-height:36px;text-align:center;align-content:center;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.42);pointer-events:none";
   document.body.appendChild(completionNotice);
   let noticeGeneration=0;
   function showBriefNotice(message,kind="info"){
@@ -924,7 +924,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-05-tall168";
+  const APP_VER="2026-12-05-font30";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
