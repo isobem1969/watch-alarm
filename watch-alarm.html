@@ -491,15 +491,41 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       },kind==="success"?500:1000);
     }));
   }
-  function receiveCompletion(){
-    if(document.hidden||location.hash!=="#wa-completed")return;
-    let pending;
-    try{pending=JSON.parse(localStorage.getItem(COMPLETION_PENDING_KEY)||"null");localStorage.removeItem(COMPLETION_PENDING_KEY)}catch(_){}
-    try{history.replaceState(null,"",location.pathname+location.search)}catch(_){}
-    if(!pending||typeof pending.created!=="number"||Date.now()-pending.created<0||Date.now()-pending.created>30*60*1000)return;
-    showBriefNotice(pending.bulkDelete?"削除処理が終了しました。続けて作り直してください。":"変更しました","success");
+  /* 完了の受信：ショートカットが全処理の最後に中継(ntfy.sh)へ合言葉を送る。
+     PWAは画面に戻ったとき、自分の合言葉が届いているときだけ赤を表示する（復帰・経過時間では判定しない） */
+  const RELAY_BASE="https://ntfy.sh/wa-prd5eadj022nmi1wmte9l182";
+  let completionPolling=false;
+  const readPending=()=>{try{return JSON.parse(localStorage.getItem(COMPLETION_PENDING_KEY)||"null")}catch(_){return null}};
+  async function receiveCompletion(){
+    if(document.hidden||completionPolling)return;
+    let pending=readPending();
+    if(!pending)return;
+    const age=Date.now()-pending.created;
+    if(typeof pending.created!=="number"||typeof pending.token!=="string"||age<0||age>30*60*1000){
+      try{localStorage.removeItem(COMPLETION_PENDING_KEY)}catch(_){}
+      return;
+    }
+    completionPolling=true;
+    const since=Math.floor(pending.created/1000)-60;
+    const until=Date.now()+12000;
+    try{
+      while(!document.hidden&&Date.now()<until){
+        let found=false;
+        try{
+          const r=await fetch(`${RELAY_BASE}/json?poll=1&since=${since}`,{cache:"no-store"});
+          if(r.ok)found=(await r.text()).split("\n").some(l=>{try{return JSON.parse(l).message===pending.token}catch(_){return false}});
+        }catch(_){}
+        const now=readPending();
+        if(!now||now.token!==pending.token)return;
+        if(found){
+          try{localStorage.removeItem(COMPLETION_PENDING_KEY)}catch(_){}
+          showBriefNotice(pending.bulkDelete?"削除処理が終了しました。続けて作り直してください。":"変更しました","success");
+          return;
+        }
+        await new Promise(res=>setTimeout(res,400));
+      }
+    }finally{completionPolling=false}
   }
-  window.addEventListener("hashchange",receiveCompletion);
   window.addEventListener("pageshow",receiveCompletion);
   document.addEventListener("visibilitychange",receiveCompletion);
   receiveCompletion();
@@ -754,6 +780,8 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   /* データをクリップボードに入れてショートカットを起動する（onSent：起動直前の処理、onFail：失敗の表示） */
   function sendPayload(pl,onSent,onFail){
     pl.completionMessage=pl.bulkStage==="delete"?"削除処理が終了しました。続けて作り直してください。":"変更しました";
+    const completionToken=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
+    pl.completionUrl=`${RELAY_BASE}/publish?message=${completionToken}`;
     const json=JSON.stringify(pl);
     const url="shortcuts://run-shortcut?name="+encodeURIComponent(pl.version===2?FULL_SYNC_SHORTCUT:SHORTCUT);
     let ok=false;
@@ -766,7 +794,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       document.body.removeChild(ta);
     }catch(err){ok=false}
     const go=()=>{
-      try{localStorage.setItem(COMPLETION_PENDING_KEY,JSON.stringify({created:Date.now(),bulkDelete:pl.bulkStage==="delete"}))}catch(_){}
+      try{localStorage.setItem(COMPLETION_PENDING_KEY,JSON.stringify({created:Date.now(),token:completionToken,bulkDelete:pl.bulkStage==="delete"}))}catch(_){}
       onSent();location.href=url;
     };
     if(ok){go();return}
@@ -896,7 +924,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-04-feedback-blue1s";
+  const APP_VER="2026-12-04-relay-red1";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
