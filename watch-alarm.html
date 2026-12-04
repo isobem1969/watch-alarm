@@ -488,7 +488,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       if(generation!==noticeGeneration)return;
       completionTimer=setTimeout(()=>{
         if(generation===noticeGeneration)completionNotice.hidden=true;
-      },kind==="success"?500:1000);
+      },1000);
     }));
   }
   /* 完了の受信：ショートカットが全処理の最後に中継(ntfy.sh)へ合言葉を送る。
@@ -924,7 +924,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-04-relay-red1";
+  const APP_VER="2026-12-05-red1s";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
