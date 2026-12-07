@@ -658,7 +658,14 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
   function dropFresh(){st.alarms=st.alarms.filter(x=>!x.fresh)}
-  $("todayBtn").addEventListener("click",()=>{const t=$("tab-"+"日月火水木金土"[new Date().getDay()]);if(t)t.click()});
+  /* 「本日」：今日の曜日タブに切り替え、今日まだ時刻が来ていない最初のアラーム（ON・OFF問わず）を一覧の一番上に出す。
+     残りが無いときは、曜日タブを押したときと同じ位置のまま */
+  $("todayBtn").addEventListener("click",()=>{const now=new Date(),t=$("tab-"+"日月火水木金土"[now.getDay()]);if(!t)return;t.click();
+    const bd=document.querySelector(".bd"),list=$("list");if(!bd||!list)return;
+    const hm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+    const rows=[...list.querySelectorAll(".alarm")],first=rows[0];
+    const row=rows.find(r=>{const e=r.querySelector("[data-edit]");const x=e&&st.alarms.find(y=>String(y.id)===e.dataset.edit);return x&&x.time>hm});
+    if(row&&first)bd.scrollTop=row.offsetTop-first.offsetTop});
   (()=>{const h=document.querySelector(".toprow .lt h1"),b=$("todayBtn");const fit=()=>{if(h.offsetWidth)b.style.width=h.offsetWidth+"px"};
     fit();window.addEventListener("resize",fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})();
   $("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;st.sel=b.id.slice(4);armed=null;dropFresh();editing=null;render();
@@ -941,7 +948,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-06-today2";
+  const APP_VER="2026-12-07-todaynext";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
