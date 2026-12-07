@@ -658,13 +658,15 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
   function dropFresh(){st.alarms=st.alarms.filter(x=>!x.fresh)}
-  /* 「本日」：今日の曜日タブに切り替え、今日まだ時刻が来ていない最初のアラーム（ON・OFF問わず）を一覧の一番上に出す。
-     残りが無いときは、曜日タブを押したときと同じ位置のまま */
+  /* 「本日」：今日の曜日タブに切り替え、今日まだ時刻が来ていない最初のONのアラームを一覧の一番上に出す。
+     今日のONがすべて過ぎていたら、今日のONのうち一番早い時刻のものを一番上に。ONが1件も無いときは曜日タブを押したときと同じ位置のまま */
   $("todayBtn").addEventListener("click",()=>{const now=new Date(),t=$("tab-"+"日月火水木金土"[now.getDay()]);if(!t)return;t.click();
     const bd=document.querySelector(".bd"),list=$("list");if(!bd||!list)return;
     const hm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
     const rows=[...list.querySelectorAll(".alarm")],first=rows[0];
-    const row=rows.find(r=>{const e=r.querySelector("[data-edit]");const x=e&&st.alarms.find(y=>String(y.id)===e.dataset.edit);return x&&x.time>hm});
+    const onRows=rows.filter(r=>{const e=r.querySelector("[data-edit]");const x=e&&st.alarms.find(y=>String(y.id)===e.dataset.edit);return x&&x.on});
+    const timeOf=r=>{const e=r.querySelector("[data-edit]");return st.alarms.find(y=>String(y.id)===e.dataset.edit).time};
+    const row=onRows.find(r=>timeOf(r)>hm)||onRows[0];
     if(row&&first)bd.scrollTop=row.offsetTop-first.offsetTop});
   (()=>{const h=document.querySelector(".toprow .lt h1"),b=$("todayBtn");const fit=()=>{if(h.offsetWidth)b.style.width=h.offsetWidth+"px"};
     fit();window.addEventListener("resize",fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})();
@@ -948,7 +950,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-07-todaynext";
+  const APP_VER="2026-12-07-todayon";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
