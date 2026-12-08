@@ -299,6 +299,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .toprow .lt h1{white-space:nowrap;color:var(--danger);font-size:32px;margin:0;line-height:1.15}
 #todayBtn{display:block;width:183px;height:55px;box-sizing:border-box;border:0;border-radius:28px;background:var(--danger);color:#ffffff;font:inherit;font-weight:700;font-size:30px;line-height:1;padding:2px 0 0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 #todayBtn:active{transform:translateY(1px)}
+/* 「時計アプリに反映」：消した反映状況の文言の場所まで下へ伸ばす（48px＋文言1行分27px＝75px）。両端を丸く、文字は「本日」と同じ30px */
+#applyBtn{height:75px;font-size:30px;border-radius:999px}
 /* 赤・青の完了表示（案B 色付きガラス）の上半分の光沢 */
 #completionNotice::before{content:"";position:absolute;left:0;right:0;top:0;height:48%;border-radius:22px 22px 60% 60%/22px 22px 30px 30px;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}
 /* Ver.1.24 未反映の変更がある時は、ヘッダー・フッターの背景を薄い紫に */
@@ -954,7 +956,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-08-footer1";
+  const APP_VER="2026-12-08-apply75";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
