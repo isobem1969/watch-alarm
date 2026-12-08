@@ -658,8 +658,10 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
         <button class="tog" role="switch" aria-checked="${a.on}" aria-label="${a.time} ${esc(a.label||"")} ON/OFF" data-tog="${a.id}" type="button">${check}</button>
       </div>`).join(""):`<div class="empty">${d}曜日のアラームはまだありません。下の欄から追加できます。</div>`;
     const p=$("pending");
+    {const q=payload(false);const need=!!(q.alarms.length||q.removed.length);
+     if(st.dirty&&!need&&!st.bulk){st.dirty=false;st.removed=[]} /* 変更しても元に戻して送るものが無くなったら「未反映」を取り消す（紫の背景・開き直した時の確認も消える） */
+     document.documentElement.classList.toggle("applyNeeded",need)} /* 反映ボタンの赤・青 */
     document.documentElement.classList.toggle("needApply",!!st.dirty); /* 未反映の時はヘッダー・フッターを薄い紫に */
-    {const q=payload(false);document.documentElement.classList.toggle("applyNeeded",!!(q.alarms.length||q.removed.length))} /* 反映ボタンの赤・青 */
     if(st.dirty){p.className="pending";p.textContent="未反映の変更があります。「時計アプリに反映」を押してください。"}
     else{p.className="pending ok";p.textContent="最後の反映以降、変更はありません。"}
     save();
@@ -959,7 +961,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-08-applycolor";
+  const APP_VER="2026-12-08-dirtysync";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
