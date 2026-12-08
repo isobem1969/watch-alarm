@@ -298,6 +298,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .toprow .lt h1{white-space:nowrap;color:var(--danger);font-size:32px;margin:0;line-height:1.15}
 #todayBtn{display:block;width:183px;height:55px;box-sizing:border-box;border:0;border-radius:28px;background:var(--danger);color:#ffffff;font:inherit;font-weight:700;font-size:30px;line-height:1;padding:2px 0 0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 #todayBtn:active{transform:translateY(1px)}
+/* 赤・青の完了表示（案B 色付きガラス）の上半分の光沢 */
+#completionNotice::before{content:"";position:absolute;left:0;right:0;top:0;height:48%;border-radius:22px 22px 60% 60%/22px 22px 30px 30px;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}
 /* Ver.1.24 未反映の変更がある時は、ヘッダー・フッターの背景を薄い紫に */
 /* Ver.1.25 通常時のヘッダー・フッターは薄いグリーン（未反映の時は薄い紫） */
 .hd,.ft{background:#e8f6ea}
@@ -478,12 +480,13 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   completionNotice.id="completionNotice";
   completionNotice.hidden=true;
   completionNotice.setAttribute("role","status");
-  completionNotice.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:80vw;height:168px;box-sizing:border-box;padding:0 20px;border:8px solid #1976D2;border-radius:14px;background:#E3F2FD;color:#111;font-size:30px;font-weight:600;line-height:36px;text-align:center;align-content:center;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.42);pointer-events:none";
+  completionNotice.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:80vw;height:168px;box-sizing:border-box;padding:0 20px;border:1.5px solid rgba(255,255,255,.55);border-radius:22px;color:#ffffff;text-shadow:0 1px 2px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);overflow:hidden;font-size:30px;font-weight:700;line-height:36px;text-align:center;align-content:center;white-space:nowrap;pointer-events:none";
   document.body.appendChild(completionNotice);
   let noticeGeneration=0;
   function showBriefNotice(message,kind="info"){
-    completionNotice.style.background=kind==="success"?"#FCE4EC":"#E3F2FD";
-    completionNotice.style.borderColor=kind==="success"?"#D32F2F":"#1976D2";
+    /* 案B 色付きガラス：色の付いた半透明の板＋白文字。上半分の光沢は #completionNotice::before */
+    completionNotice.style.background=kind==="success"?"linear-gradient(180deg,rgba(239,83,80,.82),rgba(198,40,40,.74))":"linear-gradient(180deg,rgba(66,153,245,.80),rgba(21,101,192,.72))";
+    completionNotice.style.boxShadow=kind==="success"?"inset 0 1px 0 rgba(255,255,255,.7),0 20px 44px rgba(183,28,28,.40),0 4px 10px rgba(0,0,0,.18)":"inset 0 1px 0 rgba(255,255,255,.7),0 20px 44px rgba(13,71,161,.40),0 4px 10px rgba(0,0,0,.18)";
     const compact=message==="変更はありません"||message==="変更しました";
     completionNotice.style.height=compact?"168px":"auto";
     completionNotice.style.minHeight="168px";
@@ -950,7 +953,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-07-todayon";
+  const APP_VER="2026-12-08-glassB";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
