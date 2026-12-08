@@ -301,6 +301,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #todayBtn:active{transform:translateY(1px)}
 /* 「時計アプリに反映」：消した反映状況の文言の場所まで下へ伸ばす（48px＋文言1行分27px＝75px）。両端を丸く、文字は「本日」と同じ30px */
 #applyBtn{height:75px;font-size:30px;border-radius:999px}
+/* 押すと時計アプリへ送る変更があるときは赤（「本日」と同じ赤）。送る変更が無い（押すと「変更はありません」）ときは青のまま */
+:root.applyNeeded #applyBtn{background:var(--danger)}
 /* 赤・青の完了表示（案B 色付きガラス）の上半分の光沢 */
 #completionNotice::before{content:"";position:absolute;left:0;right:0;top:0;height:48%;border-radius:22px 22px 60% 60%/22px 22px 30px 30px;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}
 /* Ver.1.24 未反映の変更がある時は、ヘッダー・フッターの背景を薄い紫に */
@@ -657,6 +659,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       </div>`).join(""):`<div class="empty">${d}曜日のアラームはまだありません。下の欄から追加できます。</div>`;
     const p=$("pending");
     document.documentElement.classList.toggle("needApply",!!st.dirty); /* 未反映の時はヘッダー・フッターを薄い紫に */
+    {const q=payload(false);document.documentElement.classList.toggle("applyNeeded",!!(q.alarms.length||q.removed.length))} /* 反映ボタンの赤・青 */
     if(st.dirty){p.className="pending";p.textContent="未反映の変更があります。「時計アプリに反映」を押してください。"}
     else{p.className="pending ok";p.textContent="最後の反映以降、変更はありません。"}
     save();
@@ -956,7 +959,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-08-apply75";
+  const APP_VER="2026-12-08-applycolor";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
