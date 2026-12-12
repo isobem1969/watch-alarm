@@ -249,6 +249,14 @@ textarea{border-radius:12px;min-height:90px;font-family:var(--f-num);font-size:.
 #modeSeg,#jumpSeg{background:var(--panel);border:1.5px solid var(--edge);border-radius:18px}
 #modeSeg button,#jumpSeg button{border-radius:15px}
 #snoozeSeg{border:1.5px solid var(--edge)}
+/* 反映完了の音：ONは赤（スヌーズと同じ）、音量は選んだものを黄色の丸に */
+#sndSeg,#sndVol{border:1.5px solid var(--edge)}
+#sndSeg button{font-size:1rem;height:38px;padding:0 18px}
+#sndSeg button[data-snd="on"][aria-checked="true"]{background:var(--danger);color:#ffffff;box-shadow:none}
+#sndSeg button[data-snd="off"][aria-checked="true"]{background:var(--on);color:#ffffff;box-shadow:none}
+#sndVol button{font-size:1rem;height:38px;padding:0 14px}
+#sndKind{font:inherit;font-weight:700;padding:6px 10px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--fg)}
+#soundBox .row+.row{margin-top:10px}
 header{align-items:center;margin-top:-4px}
 header h1{white-space:nowrap;color:var(--danger);font-size:32px}
 #list .alarm .t{font-size:27px}
@@ -342,6 +350,24 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     <button class="run" id="bulkRun" type="button">全アラームに一括適用</button>
     <div class="msg" id="bulkMsg"></div>
     <div class="note">一括適用は、Watch Alarmで管理しているアラームを時計アプリからいったん削除し、作り直します（2回に分けて実行します）。サウンドとスヌーズの時間はショートカットから指定できないため、時計アプリで個別に設定してください。</div>
+  </div>
+  <div class="bulk" id="soundBox">
+    <h2>反映完了の音</h2>
+    <div class="row"><span class="lab">完了音</span>
+      <div class="seg" id="sndSeg" role="radiogroup" aria-label="完了音">
+        <button type="button" role="radio" data-snd="on">ON</button>
+        <button type="button" role="radio" data-snd="off">OFF</button>
+      </div></div>
+    <div class="row"><span class="lab">音の種類</span>
+      <select id="sndKind" aria-label="音の種類"><option value="chime">チャイム</option><option value="beep3">ピッ×3</option><option value="poro">ポロロン</option></select></div>
+    <div class="row"><span class="lab">音量</span>
+      <div class="seg" id="sndVol" role="radiogroup" aria-label="音量">
+        <button type="button" role="radio" data-vol="s">小</button>
+        <button type="button" role="radio" data-vol="m">中</button>
+        <button type="button" role="radio" data-vol="l">大</button>
+      </div></div>
+    <button class="run" id="sndTry" type="button">試しに鳴らす</button>
+    <div class="note">ONにすると、時計アプリへの反映が終わったときに音が鳴ります（バナーは出ません）。音量はiPhone本体の音量にも左右されます。</div>
   </div>
 </section>
 
@@ -454,6 +480,10 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   if(!DAYS.includes(st.sel)) st.sel="月";
   if(st.jump!=="none") st.jump="first"; /* 曜日切替時：連番先頭／移動なし */
   if(typeof st.snooze!=="boolean") st.snooze=true; /* スヌーズ（全アラーム共通） */
+  if(!st.snd||typeof st.snd!=="object") st.snd={on:true,kind:"chime",vol:"m"}; /* 反映完了の音 */
+  if(!["chime","beep3","poro"].includes(st.snd.kind)) st.snd.kind="chime";
+  if(!["s","m","l"].includes(st.snd.vol)) st.snd.vol="m";
+  st.snd.on=st.snd.on!==false;
   st.alarms=st.alarms.filter(x=>!x.fresh);
   (function cleanDupNames(){
     const strip=s=>String(s||"アラーム").replace(/（複製\d*）/g,"").trim()||"アラーム";
@@ -819,6 +849,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     pl.completionMessage=pl.bulkStage==="delete"?"削除完了しました\n作業を続けて下さい":"変更しました";
     const completionToken=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
     pl.completionUrl=`${RELAY_BASE}/publish?message=${completionToken}`;
+    pl.sound=st.snd.on?sndWav(st.snd.kind,st.snd.vol):sndWav("silent","m"); /* 反映完了の音（OFFのときは無音のデータ）。ショートカットがBase64から戻して再生する */
     const json=JSON.stringify(pl);
     const url="shortcuts://run-shortcut?name="+encodeURIComponent(pl.version===2?FULL_SYNC_SHORTCUT:SHORTCUT);
     let ok=false;
@@ -872,6 +903,38 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     sendPayload(pl,()=>{st.bulk="recreate";save();renderBulk()},bulkFail);
   });
   renderBulk();
+  /* 反映完了の音：ページ内で音を作る（WAV、11025Hz・16bit・モノラル）。音量は小・中・大で振幅を変える */
+  const SND_RATE=11025,SND_GAIN={s:0.25,m:0.55,l:0.98},sndCache={};
+  function sndWave(kind){
+    const r=SND_RATE,bell=(f,d)=>{const n=Math.floor(r*d),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/r;a[i]=Math.exp(-t*4.5)*Math.min(1,t/0.005)*(Math.sin(2*Math.PI*f*t)+0.35*Math.sin(4*Math.PI*f*t)+0.12*Math.sin(6*Math.PI*f*t))}return a};
+    const mix=(x,a,o,g=1)=>{for(let i=0;i<a.length&&o+i<x.length;i++)x[o+i]+=a[i]*g};
+    let x;
+    if(kind==="beep3"){x=new Float32Array(Math.floor(r*1.6));for(let k=0;k<3;k++){const n=Math.floor(r*0.22),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/r;a[i]=Math.sin(2*Math.PI*1000*t)*Math.min(1,t/0.005,(0.22-t)/0.01)}mix(x,a,Math.floor(r*0.5*k))}}
+    else if(kind==="poro"){x=new Float32Array(Math.floor(r*1.5));[1046.5,1318.5,1568,2093].forEach((f,k)=>mix(x,bell(f,0.9),Math.floor(r*0.11*k),0.8))}
+    else {x=new Float32Array(Math.floor(r*1.4));mix(x,bell(880,0.9),0);mix(x,bell(1318.5,1.1),Math.floor(r*0.22))}
+    let m=0;for(const v of x)m=Math.max(m,Math.abs(v));if(m>0)for(let i=0;i<x.length;i++)x[i]/=m;
+    return x;
+  }
+  function sndWav(kind,vol){
+    const key=kind+"_"+vol;if(sndCache[key])return sndCache[key];
+    const x=kind==="silent"?new Float32Array(Math.floor(SND_RATE*0.15)):sndWave(kind),g=SND_GAIN[vol]||0.55,n=x.length;
+    const buf=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)buf.setUint8(o+i,s.charCodeAt(i))};
+    w(0,"RIFF");buf.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);
+    buf.setUint32(24,SND_RATE,true);buf.setUint32(28,SND_RATE*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);w(36,"data");buf.setUint32(40,n*2,true);
+    for(let i=0;i<n;i++)buf.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(x[i]*g*32767))),true);
+    const u=new Uint8Array(buf.buffer);let bin="";for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+    return sndCache[key]=btoa(bin);
+  }
+  function renderSnd(){
+    for(const b of document.querySelectorAll("#sndSeg button"))b.setAttribute("aria-checked",String((b.dataset.snd==="on")===st.snd.on));
+    for(const b of document.querySelectorAll("#sndVol button"))b.setAttribute("aria-checked",String(b.dataset.vol===st.snd.vol));
+    $("sndKind").value=st.snd.kind;
+  }
+  $("sndSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-snd]");if(!b)return;st.snd.on=b.dataset.snd==="on";save();renderSnd()});
+  $("sndVol").addEventListener("click",e=>{const b=e.target.closest("button[data-vol]");if(!b)return;st.snd.vol=b.dataset.vol;save();renderSnd()});
+  $("sndKind").addEventListener("change",()=>{st.snd.kind=$("sndKind").value;save();renderSnd()});
+  $("sndTry").addEventListener("click",()=>{try{new Audio("data:audio/wav;base64,"+sndWav(st.snd.kind,st.snd.vol)).play().catch(()=>{})}catch(_){}});
+  renderSnd();
   $("applyBtn").addEventListener("click",()=>apply(false,false,true));
   $("fullSyncBtn").addEventListener("click",()=>apply(true,true));
   /* 反映方法：auto＝操作のたびに自動で反映（都度修正）、batch＝「時計アプリに反映」でまとめて反映 */
@@ -961,7 +1024,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-08-dirtysync";
+  const APP_VER="2026-12-12-sound";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
