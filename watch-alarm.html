@@ -257,6 +257,7 @@ textarea{border-radius:12px;min-height:90px;font-family:var(--f-num);font-size:.
 #sndVol button{font-size:1rem;height:38px;padding:0 14px}
 #sndKind{font:inherit;font-weight:700;padding:6px 10px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--fg)}
 #soundBox .row+.row{margin-top:10px}
+#sndCustomName{font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
 header{align-items:center;margin-top:-4px}
 header h1{white-space:nowrap;color:var(--danger);font-size:32px}
 #list .alarm .t{font-size:27px}
@@ -359,7 +360,10 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
         <button type="button" role="radio" data-snd="off">OFF</button>
       </div></div>
     <div class="row"><span class="lab">音の種類</span>
-      <select id="sndKind" aria-label="音の種類"><option value="chime">チャイム</option><option value="beep3">ピッ×3</option><option value="poro">ポロロン</option></select></div>
+      <select id="sndKind" aria-label="音の種類"><option value="chime">チャイム</option><option value="beep3">ピッ×3</option><option value="poro">ポロロン</option><option value="custom">自分の音</option></select></div>
+    <div class="row" id="sndCustomRow"><span class="lab" id="sndCustomName">自分の音：未選択</span>
+      <button type="button" class="seg" id="sndPick" style="padding:6px 12px;font:inherit;font-weight:700;border-radius:12px">ファイルを選ぶ</button>
+      <input type="file" id="sndFile" accept="audio/*,.m4r,.m4a,.mp3,.wav,.aac,.caf" style="display:none"></div>
     <div class="row"><span class="lab">音量</span>
       <div class="seg" id="sndVol" role="radiogroup" aria-label="音量">
         <button type="button" role="radio" data-vol="s">小</button>
@@ -481,7 +485,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   if(st.jump!=="none") st.jump="first"; /* 曜日切替時：連番先頭／移動なし */
   if(typeof st.snooze!=="boolean") st.snooze=true; /* スヌーズ（全アラーム共通） */
   if(!st.snd||typeof st.snd!=="object") st.snd={on:true,kind:"chime",vol:"m"}; /* 反映完了の音 */
-  if(!["chime","beep3","poro"].includes(st.snd.kind)) st.snd.kind="chime";
+  if(!["chime","beep3","poro","custom"].includes(st.snd.kind)) st.snd.kind="chime";
   if(!["s","m","l"].includes(st.snd.vol)) st.snd.vol="m";
   st.snd.on=st.snd.on!==false;
   st.alarms=st.alarms.filter(x=>!x.fresh);
@@ -905,7 +909,11 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   renderBulk();
   /* 反映完了の音：ページ内で音を作る（WAV、11025Hz・16bit・モノラル）。音量は小・中・大で振幅を変える */
   const SND_RATE=11025,SND_GAIN={s:0.25,m:0.55,l:0.98},sndCache={};
+  /* 自分の音：選んだファイルを11025Hz・モノラルにして、この端末の中（localStorage）だけに保存する。GitHubには上げない */
+  const SND_CUSTOM_KEY="wa-snd-custom-v1";
+  function sndCustom(){try{const o=JSON.parse(localStorage.getItem(SND_CUSTOM_KEY)||"null");return o&&o.b64?o:null}catch(_){return null}}
   function sndWave(kind){
+    if(kind==="custom"){const o=sndCustom();if(o){const bin=atob(o.b64),n=bin.length>>1,x=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;x[i]=v/32767}return x}kind="chime"}
     const r=SND_RATE,bell=(f,d)=>{const n=Math.floor(r*d),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/r;a[i]=Math.exp(-t*4.5)*Math.min(1,t/0.005)*(Math.sin(2*Math.PI*f*t)+0.35*Math.sin(4*Math.PI*f*t)+0.12*Math.sin(6*Math.PI*f*t))}return a};
     const mix=(x,a,o,g=1)=>{for(let i=0;i<a.length&&o+i<x.length;i++)x[o+i]+=a[i]*g};
     let x;
@@ -929,10 +937,33 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     for(const b of document.querySelectorAll("#sndSeg button"))b.setAttribute("aria-checked",String((b.dataset.snd==="on")===st.snd.on));
     for(const b of document.querySelectorAll("#sndVol button"))b.setAttribute("aria-checked",String(b.dataset.vol===st.snd.vol));
     $("sndKind").value=st.snd.kind;
+    const o=sndCustom();$("sndCustomName").textContent="自分の音："+(o?o.name:"未選択");
   }
+  $("sndPick").addEventListener("click",()=>$("sndFile").click());
+  $("sndFile").addEventListener("change",async()=>{
+    const f=$("sndFile").files&&$("sndFile").files[0];if(!f)return;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();
+      const ab=await f.arrayBuffer();
+      const buf=await new Promise((ok,ng)=>{const p=ac.decodeAudioData(ab,ok,ng);if(p&&p.then)p.then(ok,ng)});
+      try{ac.close()}catch(_){}
+      const sr=buf.sampleRate,len=Math.min(buf.length,Math.floor(sr*4)),ch=buf.numberOfChannels,m=new Float32Array(len);
+      for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)m[i]+=d[i]/ch}
+      const n=Math.max(1,Math.floor(len*SND_RATE/sr)),x=new Float32Array(n);
+      for(let i=0;i<n;i++){const t=i*sr/SND_RATE,j=Math.floor(t),k=Math.min(j+1,len-1),a=t-j;x[i]=m[j]*(1-a)+m[k]*a}
+      let mx=0;for(const v of x)mx=Math.max(mx,Math.abs(v));if(mx>0)for(let i=0;i<n;i++)x[i]/=mx;
+      const u=new Uint8Array(n*2);for(let i=0;i<n;i++){const v=Math.round(x[i]*32767);u[2*i]=v&255;u[2*i+1]=(v>>8)&255}
+      let bin="";for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+      localStorage.setItem(SND_CUSTOM_KEY,JSON.stringify({name:f.name.replace(/\.[^.]+$/,""),b64:btoa(bin)}));
+      for(const k of Object.keys(sndCache))if(k.startsWith("custom_"))delete sndCache[k];
+      st.snd.kind="custom";save();renderSnd();
+      showBriefNotice("音を登録しました","info");
+    }catch(e){showBriefNotice("この音は読めません","success")}
+    $("sndFile").value="";
+  });
   $("sndSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-snd]");if(!b)return;st.snd.on=b.dataset.snd==="on";save();renderSnd()});
   $("sndVol").addEventListener("click",e=>{const b=e.target.closest("button[data-vol]");if(!b)return;st.snd.vol=b.dataset.vol;save();renderSnd()});
-  $("sndKind").addEventListener("change",()=>{st.snd.kind=$("sndKind").value;save();renderSnd()});
+  $("sndKind").addEventListener("change",()=>{st.snd.kind=$("sndKind").value;if(st.snd.kind==="custom"&&!sndCustom())$("sndFile").click();save();renderSnd()});
   $("sndTry").addEventListener("click",()=>{try{new Audio("data:audio/wav;base64,"+sndWav(st.snd.kind,st.snd.vol)).play().catch(()=>{})}catch(_){}});
   renderSnd();
   $("applyBtn").addEventListener("click",()=>apply(false,false,true));
@@ -1024,7 +1055,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-12-sound";
+  const APP_VER="2026-12-13-r2";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
