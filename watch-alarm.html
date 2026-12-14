@@ -45,6 +45,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15
 .jump{position:absolute;right:max(8px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:5}
 .bdwrap>.bd{padding-right:calc(max(8px,env(safe-area-inset-right,0px)) + 52px)} /* ボタンとカードが重ならないよう常に右に余白 */
 .jump button{width:42px;height:42px;border-radius:50%;border:0;background:var(--jump-bg);color:var(--jump-fg);font-size:1.25rem;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.jump .nowsq{display:block;width:15px;height:15px;border-radius:4px;background:#d7000f;border:2px solid #fff;box-sizing:content-box} /* 現在時刻以降へ：赤い角丸正方形（白い縁取り） */
 .ft{flex:none;padding-top:10px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--chrome);border-top:1px solid var(--edge)}
 .wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .ft .wrap{gap:10px}
@@ -436,8 +437,9 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   <button class="btn" id="fullSyncBtn" type="button">時計アプリ完全同期</button>
  </div></main>
  <div class="jump" id="jump">
-  <button type="button" id="jumpTop" aria-label="一番上へ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 11.5L12 4.5l7 7"/></svg></button>
-  <button type="button" id="jumpBottom" aria-label="一番下へ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12.5l7 7 7-7"/></svg></button>
+  <button type="button" id="jumpTop" aria-label="一番上へ"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 11.5L12 4.5l7 7"/></svg></button>
+  <button type="button" id="jumpNow" aria-label="現在時刻以降のアラームへ"><span class="nowsq" aria-hidden="true"></span></button>
+  <button type="button" id="jumpBottom" aria-label="一番下へ"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12.5l7 7 7-7"/></svg></button>
  </div>
  </div>
 
@@ -993,7 +995,15 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   renderJump();
   {const bd=document.querySelector(".bd");
    $("jumpTop").addEventListener("click",()=>bd.scrollTo({top:0,behavior:"smooth"}));
-   $("jumpBottom").addEventListener("click",()=>bd.scrollTo({top:bd.scrollHeight,behavior:"smooth"}));}
+   $("jumpBottom").addEventListener("click",()=>bd.scrollTo({top:bd.scrollHeight,behavior:"smooth"}));
+   /* 現在時刻以降へ：表示中の曜日のアラーム（ON・OFFとも）のうち、今の時刻より後で一番早いものを一覧の一番上に出す */
+   $("jumpNow").addEventListener("click",()=>{const list=$("list");if(!list)return;
+    const now=new Date(),hm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+    const rows=[...list.querySelectorAll(".alarm")],first=rows[0];let row=null,best=null;
+    for(const r of rows){const e=r.querySelector("[data-edit]");const x=e&&st.alarms.find(y=>String(y.id)===e.dataset.edit);
+     if(x&&x.time>hm&&(best===null||x.time<best)){best=x.time;row=r}}
+    if(!row||!first){toast("この曜日には、今の時刻より後のアラームはありません。");return}
+    bd.scrollTo({top:row.offsetTop-first.offsetTop,behavior:"smooth"})});}
   $("resendAll").addEventListener("click",()=>{
     const n=st.alarms.filter(a=>!a.fresh).length;
     if(!confirm(`全${n}件を時計アプリに送り直します。件数が多いと数分かかります。よろしいですか？`))return;
@@ -1055,7 +1065,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-13-r2";
+  const APP_VER="2026-12-14-r1";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
