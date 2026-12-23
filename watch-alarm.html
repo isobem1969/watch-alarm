@@ -250,15 +250,20 @@ textarea{border-radius:12px;min-height:90px;font-family:var(--f-num);font-size:.
 #modeSeg,#jumpSeg{background:var(--panel);border:1.5px solid var(--edge);border-radius:18px}
 #modeSeg button,#jumpSeg button{border-radius:15px}
 #snoozeSeg{border:1.5px solid var(--edge)}
-/* 反映完了の音：ONは赤（スヌーズと同じ）、音量は選んだものを黄色の丸に */
-#sndSeg,#sndVol{border:1.5px solid var(--edge)}
-#sndSeg button{font-size:1rem;height:38px;padding:0 18px}
-#sndSeg button[data-snd="on"][aria-checked="true"]{background:var(--danger);color:#ffffff;box-shadow:none}
-#sndSeg button[data-snd="off"][aria-checked="true"]{background:var(--on);color:#ffffff;box-shadow:none}
-#sndVol button{font-size:1rem;height:38px;padding:0 14px}
+/* 反映完了の音・目覚ましアラームの音量：ONは赤（スヌーズと同じ）、OFFは青。スライダーは0〜100の数値表示付き */
+#sndSeg,#sndLockSeg,#alarmLockSeg{border:1.5px solid var(--edge)}
+#sndSeg button,#sndLockSeg button,#alarmLockSeg button{font-size:1rem;height:38px;padding:0 18px}
+#sndSeg button[data-snd="on"][aria-checked="true"],#sndLockSeg button[data-slock="on"][aria-checked="true"],#alarmLockSeg button[data-alock="on"][aria-checked="true"]{background:var(--danger);color:#ffffff;box-shadow:none}
+#sndSeg button[data-snd="off"][aria-checked="true"],#sndLockSeg button[data-slock="off"][aria-checked="true"],#alarmLockSeg button[data-alock="off"][aria-checked="true"]{background:var(--on);color:#ffffff;box-shadow:none}
 #sndKind{font:inherit;font-weight:700;padding:6px 10px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--fg)}
-#soundBox .row+.row{margin-top:10px}
+#soundBox .row+.row,#alarmVolBox .row+.row{margin-top:10px}
 #sndCustomName{font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.volbox{margin-top:10px;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:10px 12px}
+.volbox.is-dim{opacity:.45}
+.voltop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.volpct{font-family:var(--f-num);font-weight:700;font-size:1.25rem;color:var(--danger);min-width:3.4em;text-align:right;font-variant-numeric:tabular-nums}
+.volrange{display:block;width:100%;height:32px;margin:0;accent-color:var(--danger);cursor:pointer;touch-action:pan-x}
+.volticks{display:flex;justify-content:space-between;font-family:var(--f-num);font-size:.72rem;color:var(--muted);margin-top:-2px}
 header{align-items:center;margin-top:-4px}
 header h1{white-space:nowrap;color:var(--danger);font-size:32px}
 #list .alarm .t{font-size:27px}
@@ -353,6 +358,22 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     <div class="msg" id="bulkMsg"></div>
     <div class="note">一括適用は、Watch Alarmで管理しているアラームを時計アプリからいったん削除し、作り直します（2回に分けて実行します）。サウンドとスヌーズの時間はショートカットから指定できないため、時計アプリで個別に設定してください。</div>
   </div>
+  <div class="bulk" id="alarmVolBox">
+    <h2>目覚ましアラームの音量</h2>
+    <div class="row"><span class="lab">音量を固定</span>
+      <div class="seg" id="alarmLockSeg" role="radiogroup" aria-label="アラーム音量を固定">
+        <button type="button" role="radio" data-alock="on">ON</button>
+        <button type="button" role="radio" data-alock="off">OFF</button>
+      </div></div>
+    <div class="volbox" id="alarmVolWrap">
+      <div class="voltop"><span class="lab">アラーム音量</span><span class="volpct" id="alarmVolPct">50%</span></div>
+      <input class="volrange" id="alarmVolRange" type="range" min="0" max="100" step="1" value="50" aria-label="アラーム音量">
+      <div class="volticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    </div>
+    <button class="run" id="alarmVolApply" type="button">今すぐ音量を固定</button>
+    <div class="msg" id="alarmVolMsg"></div>
+    <div class="note">iPhoneの「アラームとタイマー」音量を0〜100の範囲で固定します。Bluetooth切断時や定時オートメーションでも同じ値へ自動で戻ります。</div>
+  </div>
   <div class="bulk" id="soundBox">
     <h2>反映完了の音</h2>
     <div class="row"><span class="lab">完了音</span>
@@ -365,14 +386,18 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     <div class="row" id="sndCustomRow"><span class="lab" id="sndCustomName">自分の音：未選択</span>
       <button type="button" class="seg" id="sndPick" style="padding:6px 12px;font:inherit;font-weight:700;border-radius:12px">ファイルを選ぶ</button>
       <input type="file" id="sndFile" accept="audio/*,.m4r,.m4a,.mp3,.wav,.aac,.caf" style="display:none"></div>
-    <div class="row"><span class="lab">音量</span>
-      <div class="seg" id="sndVol" role="radiogroup" aria-label="音量">
-        <button type="button" role="radio" data-vol="s">小</button>
-        <button type="button" role="radio" data-vol="m">中</button>
-        <button type="button" role="radio" data-vol="l">大</button>
+    <div class="row"><span class="lab">音量を固定</span>
+      <div class="seg" id="sndLockSeg" role="radiogroup" aria-label="完了音の音量を固定">
+        <button type="button" role="radio" data-slock="on">ON</button>
+        <button type="button" role="radio" data-slock="off">OFF</button>
       </div></div>
+    <div class="volbox" id="sndVolWrap">
+      <div class="voltop"><span class="lab">完了音の音量</span><span class="volpct" id="sndVolPct">35%</span></div>
+      <input class="volrange" id="sndVolRange" type="range" min="0" max="100" step="1" value="35" aria-label="完了音の音量">
+      <div class="volticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    </div>
     <button class="run" id="sndTry" type="button">試しに鳴らす</button>
-    <div class="note">ONにすると、時計アプリへの反映が終わったときに音が鳴ります（バナーは出ません）。音量はiPhone本体の音量にも左右されます。</div>
+    <div class="note">ONにすると、時計アプリへの反映が終わったときに音が鳴ります（バナーは出ません）。音量を固定がONのときは、YouTubeや音楽の音量を変えずに指定％で鳴らして元に戻します（※試し鳴らしは現在の本体音量に左右されます）。</div>
   </div>
 </section>
 
@@ -474,6 +499,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   const EN=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
   const SHORTCUT="時計アプリ".normalize("NFD");
   const FULL_SYNC_SHORTCUT="WatchAlarm完全同期";
+  const VOL_SHORTCUT="WatchAlarm音量設定";
   const KEY="watchAlarm.v1";
   const sample={alarms:[
     {id:"s1",day:"月",time:"06:00",label:"起床",on:true},
@@ -486,10 +512,18 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   if(!DAYS.includes(st.sel)) st.sel="月";
   if(st.jump!=="none") st.jump="first"; /* 曜日切替時：連番先頭／移動なし */
   if(typeof st.snooze!=="boolean") st.snooze=true; /* スヌーズ（全アラーム共通） */
-  if(!st.snd||typeof st.snd!=="object") st.snd={on:true,kind:"chime",vol:"m"}; /* 反映完了の音 */
+  const clampPct=(v,def)=>{const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):def};
+  if(!st.snd||typeof st.snd!=="object") st.snd={on:true,kind:"chime",vol:35,lock:true}; /* 反映完了の音 */
   if(!["chime","beep3","poro","custom"].includes(st.snd.kind)) st.snd.kind="chime";
-  if(!["s","m","l"].includes(st.snd.vol)) st.snd.vol="m";
+  if(st.snd.vol==="s") st.snd.vol=25;
+  else if(st.snd.vol==="m") st.snd.vol=55;
+  else if(st.snd.vol==="l") st.snd.vol=85;
+  else st.snd.vol=clampPct(st.snd.vol,35);
   st.snd.on=st.snd.on!==false;
+  st.snd.lock=st.snd.lock!==false;
+  if(!st.alarmVol||typeof st.alarmVol!=="object") st.alarmVol={lock:true,vol:50}; /* 目覚ましアラームの音量固定 */
+  st.alarmVol.lock=st.alarmVol.lock!==false;
+  st.alarmVol.vol=clampPct(st.alarmVol.vol,50);
   st.alarms=st.alarms.filter(x=>!x.fresh);
   (function cleanDupNames(){
     const strip=s=>String(s||"アラーム").replace(/（複製\d*）/g,"").trim()||"アラーム";
@@ -646,7 +680,9 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       if(r.contains("rotL"))return[-sy,sx];
       if(r.contains("rotR"))return[sy,-sx];
       return[sx,sy]};
-    home.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;horiz=null},{passive:true});
+    home.addEventListener("touchstart",e=>{
+      if(e.target.closest("input,select,textarea")){x0=null;return}
+      const t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;horiz=null},{passive:true});
     home.addEventListener("touchmove",e=>{if(x0===null)return;const t=e.touches[0];const d=uiDelta(t.clientX-x0,t.clientY-y0);dx=d[0];const dy=d[1];
       if(horiz===null&&(Math.abs(dx)>8||Math.abs(dy)>8))horiz=Math.abs(dx)>Math.abs(dy);
       if(horiz&&dx<0){home.classList.add("drag");home.style.transform=`translateX(${dx}px)`}},{passive:true});
@@ -850,14 +886,30 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     const msg=mirror?`全${pl.alarms.length}件を完全同期に送ります。Watch Alarmにないアラームは削除されます。`:`${pl.alarms.length}件の作成・ON/OFFと${pl.removed.length}件の削除を時計アプリに送ります。`;
     sendPayload(pl,()=>{st.dirty=false;st.removed=[];st.synced=snapOf(st.alarms);render();toast(msg)},toast);
   }
+  /* 音量設定の共通フィールド（0〜1の小数と0〜100の整数を両方渡す） */
+  const volFields=()=>({
+    alarmLock:st.alarmVol.lock?1:0,
+    alarmVol:Number((st.alarmVol.vol/100).toFixed(2)),
+    alarmVolPct:st.alarmVol.vol,
+    soundOn:st.snd.on?1:0,
+    soundLock:st.snd.lock?1:0,
+    soundVol:Number((st.snd.vol/100).toFixed(2)),
+    soundVolPct:st.snd.vol
+  });
   /* データをクリップボードに入れてショートカットを起動する（onSent：起動直前の処理、onFail：失敗の表示） */
-  function sendPayload(pl,onSent,onFail){
+  function sendPayload(pl,onSent,onFail,shortcutName){
     pl.completionMessage=pl.bulkStage==="delete"?"削除完了しました\n作業を続けて下さい":"変更しました";
     const completionToken=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
     pl.completionUrl=`${RELAY_BASE}/publish?message=${completionToken}`;
-    pl.sound=st.snd.on?sndWav(st.snd.kind,st.snd.vol):sndWav("silent","m"); /* 反映完了の音（OFFのときは無音のデータ）。ショートカットがBase64から戻して再生する */
+    Object.assign(pl,volFields());
+    if(shortcutName!==VOL_SHORTCUT){
+      /* 反映完了の音：音量固定ONならショートカット側でメディア音量を指定％にするためWAVは一定振幅(95%)、OFFならWAV振幅で調整 */
+      const wavPct=st.snd.on&&st.snd.vol>0?(st.snd.lock?95:st.snd.vol):0;
+      pl.sound=wavPct>0?sndWav(st.snd.kind,wavPct):sndWav("silent",0);
+    }
     const json=JSON.stringify(pl);
-    const url="shortcuts://run-shortcut?name="+encodeURIComponent(pl.version===2?FULL_SYNC_SHORTCUT:SHORTCUT);
+    const target=shortcutName||(pl.version===2?FULL_SYNC_SHORTCUT:SHORTCUT);
+    const url="shortcuts://run-shortcut?name="+encodeURIComponent(target);
     let ok=false;
     try{
       const ta=document.createElement("textarea");
@@ -909,8 +961,29 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     sendPayload(pl,()=>{st.bulk="recreate";save();renderBulk()},bulkFail);
   });
   renderBulk();
-  /* 反映完了の音：ページ内で音を作る（WAV、11025Hz・16bit・モノラル）。音量は小・中・大で振幅を変える */
-  const SND_RATE=11025,SND_GAIN={s:0.25,m:0.55,l:0.98},sndCache={};
+  /* 目覚ましアラームの音量（固定）：スライダーと専用ショートカット連携 */
+  function renderAlarmVol(){
+    for(const b of document.querySelectorAll("#alarmLockSeg button"))
+      b.setAttribute("aria-checked",String((b.dataset.alock==="on")===st.alarmVol.lock));
+    $("alarmVolRange").value=String(st.alarmVol.vol);
+    $("alarmVolPct").textContent=`${st.alarmVol.vol}%`;
+    $("alarmVolWrap").classList.toggle("is-dim",!st.alarmVol.lock);
+  }
+  $("alarmLockSeg").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-alock]");if(!b)return;
+    st.alarmVol.lock=b.dataset.alock==="on";save();renderAlarmVol();
+  });
+  $("alarmVolRange").addEventListener("input",e=>{
+    st.alarmVol.vol=clampPct(e.target.value,50);save();renderAlarmVol();
+  });
+  $("alarmVolApply").addEventListener("click",()=>{
+    $("alarmVolMsg").textContent="";
+    const pl={version:1,type:"volume"};
+    sendPayload(pl,()=>{},m=>{$("alarmVolMsg").textContent=m},VOL_SHORTCUT);
+  });
+  renderAlarmVol();
+  /* 反映完了の音：ページ内で音を作る（WAV、11025Hz・16bit・モノラル）。音量は0〜100で指定 */
+  const SND_RATE=11025,sndCache={};
   /* 自分の音：選んだファイルを11025Hz・モノラルにして、この端末の中（localStorage）だけに保存する。GitHubには上げない */
   const SND_CUSTOM_KEY="wa-snd-custom-v1";
   function sndCustom(){try{const o=JSON.parse(localStorage.getItem(SND_CUSTOM_KEY)||"null");return o&&o.b64?o:null}catch(_){return null}}
@@ -925,20 +998,26 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     let m=0;for(const v of x)m=Math.max(m,Math.abs(v));if(m>0)for(let i=0;i<x.length;i++)x[i]/=m;
     return x;
   }
-  function sndWav(kind,vol){
-    const key=kind+"_"+vol;if(sndCache[key])return sndCache[key];
-    const x=kind==="silent"?new Float32Array(Math.floor(SND_RATE*0.15)):sndWave(kind),g=SND_GAIN[vol]||0.55,n=x.length;
+  function sndWav(kind,volPct){
+    const pct=clampPct(volPct,55);
+    const ck=kind+"_"+pct;if(sndCache[ck])return sndCache[ck];
+    const ks=Object.keys(sndCache);if(ks.length>12)delete sndCache[ks[0]];
+    const silent=kind==="silent"||pct<=0;
+    const x=silent?new Float32Array(Math.floor(SND_RATE*0.15)):sndWave(kind),g=silent?0:Math.min(0.98,pct/100),n=x.length;
     const buf=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)buf.setUint8(o+i,s.charCodeAt(i))};
     w(0,"RIFF");buf.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);
     buf.setUint32(24,SND_RATE,true);buf.setUint32(28,SND_RATE*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);w(36,"data");buf.setUint32(40,n*2,true);
     for(let i=0;i<n;i++)buf.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(x[i]*g*32767))),true);
     const u=new Uint8Array(buf.buffer);let bin="";for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
-    return sndCache[key]=btoa(bin);
+    return sndCache[ck]=btoa(bin);
   }
   function renderSnd(){
     for(const b of document.querySelectorAll("#sndSeg button"))b.setAttribute("aria-checked",String((b.dataset.snd==="on")===st.snd.on));
-    for(const b of document.querySelectorAll("#sndVol button"))b.setAttribute("aria-checked",String(b.dataset.vol===st.snd.vol));
+    for(const b of document.querySelectorAll("#sndLockSeg button"))b.setAttribute("aria-checked",String((b.dataset.slock==="on")===st.snd.lock));
     $("sndKind").value=st.snd.kind;
+    $("sndVolRange").value=String(st.snd.vol);
+    $("sndVolPct").textContent=`${st.snd.vol}%`;
+    $("sndVolWrap").classList.toggle("is-dim",!st.snd.on);
     const o=sndCustom();$("sndCustomName").textContent="自分の音："+(o?o.name:"未選択");
   }
   $("sndPick").addEventListener("click",()=>$("sndFile").click());
@@ -964,7 +1043,8 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     $("sndFile").value="";
   });
   $("sndSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-snd]");if(!b)return;st.snd.on=b.dataset.snd==="on";save();renderSnd()});
-  $("sndVol").addEventListener("click",e=>{const b=e.target.closest("button[data-vol]");if(!b)return;st.snd.vol=b.dataset.vol;save();renderSnd()});
+  $("sndLockSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-slock]");if(!b)return;st.snd.lock=b.dataset.slock==="on";save();renderSnd()});
+  $("sndVolRange").addEventListener("input",e=>{st.snd.vol=clampPct(e.target.value,35);save();renderSnd()});
   $("sndKind").addEventListener("change",()=>{st.snd.kind=$("sndKind").value;if(st.snd.kind==="custom"&&!sndCustom())$("sndFile").click();save();renderSnd()});
   $("sndTry").addEventListener("click",()=>{try{new Audio("data:audio/wav;base64,"+sndWav(st.snd.kind,st.snd.vol)).play().catch(()=>{})}catch(_){}});
   renderSnd();
@@ -1065,7 +1145,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-14-r1";
+  const APP_VER="2026-12-23-vol1";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
