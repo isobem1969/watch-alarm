@@ -91,6 +91,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.65rem;margin:0;line-
 .home .bulk .lab{font-weight:700}
 .home .bulk .seg{background:var(--panel)}
 .home .bulk .run{margin-top:12px;width:100%;border:0;border-radius:20px;padding:11px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--apply-bg);color:var(--apply-fg);box-shadow:var(--hl-ring)}
+.home .bulk .run.is-red{background:var(--danger);color:#ffffff;box-shadow:none}
 .home .bulk .note{margin-top:8px;font-size:.78rem;color:var(--muted);line-height:1.5}
 .home .bulk .msg{margin-top:8px;font-size:.85rem;font-weight:700;color:var(--warn)}
 .home .bulk .msg:empty{display:none}
@@ -345,19 +346,6 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   <div id="nxBody"></div>
   <button class="go" id="goSettings" type="button">曜日ごとの設定へ ›</button>
   <div class="hint">左へスワイプしても進めます</div>
-  <div class="bulk" id="bulkBox">
-    <h2>全アラームの一括スヌーズ設定</h2>
-    <div class="row">
-      <span class="lab">スヌーズ</span>
-      <div class="seg" id="snoozeSeg" role="radiogroup" aria-label="スヌーズ">
-        <button type="button" role="radio" data-snooze="on">ON</button>
-        <button type="button" role="radio" data-snooze="off">OFF</button>
-      </div>
-    </div>
-    <button class="run" id="bulkRun" type="button">全アラームに一括適用</button>
-    <div class="msg" id="bulkMsg"></div>
-    <div class="note">一括適用は、Watch Alarmで管理しているアラームを時計アプリからいったん削除し、作り直します（2回に分けて実行します）。サウンドとスヌーズの時間はショートカットから指定できないため、時計アプリで個別に設定してください。</div>
-  </div>
   <div class="bulk" id="alarmVolBox">
     <h2>目覚ましアラームの音量</h2>
     <div class="row"><span class="lab">音量を固定</span>
@@ -370,9 +358,10 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       <input class="volrange" id="alarmVolRange" type="range" min="0" max="100" step="1" value="50" aria-label="アラーム音量">
       <div class="volticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
     </div>
-    <button class="run" id="alarmVolApply" type="button">今すぐ音量を固定</button>
+    <button class="run" id="alarmVolTry" type="button">試しに鳴らす（1秒タイマー）</button>
+    <button class="run is-red" id="alarmVolApply" type="button">今すぐ音量を固定</button>
     <div class="msg" id="alarmVolMsg"></div>
-    <div class="note">iPhoneの「アラームとタイマー」音量を0〜100の範囲で固定します。Bluetooth切断時や定時オートメーションでも同じ値へ自動で戻ります。</div>
+    <div class="note">「試しに鳴らす」は1秒タイマーで実際のアラーム音量を鳴らします（鳴ったら停止を押してください）。ちょうどよい音量になったら「今すぐ音量を固定」で保存・固定します。</div>
   </div>
   <div class="bulk" id="soundBox">
     <h2>反映完了の音</h2>
@@ -398,6 +387,19 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     </div>
     <button class="run" id="sndTry" type="button">試しに鳴らす</button>
     <div class="note">ONにすると、時計アプリへの反映が終わったときに音が鳴ります（バナーは出ません）。音量を固定がONのときは、YouTubeや音楽の音量を変えずに指定％で鳴らして元に戻します（※試し鳴らしは現在の本体音量に左右されます）。</div>
+  </div>
+  <div class="bulk" id="bulkBox">
+    <h2>全アラームの一括スヌーズ設定</h2>
+    <div class="row">
+      <span class="lab">スヌーズ</span>
+      <div class="seg" id="snoozeSeg" role="radiogroup" aria-label="スヌーズ">
+        <button type="button" role="radio" data-snooze="on">ON</button>
+        <button type="button" role="radio" data-snooze="off">OFF</button>
+      </div>
+    </div>
+    <button class="run is-red" id="bulkRun" type="button">全アラームに一括適用</button>
+    <div class="msg" id="bulkMsg"></div>
+    <div class="note">一括適用は、Watch Alarmで管理しているアラームを時計アプリからいったん削除し、作り直します（2回に分けて実行します）。サウンドとスヌーズの時間はショートカットから指定できないため、時計アプリで個別に設定してください。</div>
   </div>
 </section>
 
@@ -500,6 +502,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   const SHORTCUT="時計アプリ".normalize("NFD");
   const FULL_SYNC_SHORTCUT="WatchAlarm完全同期";
   const VOL_SHORTCUT="WatchAlarm音量設定";
+  const VOL_TRY_SHORTCUT="WatchAlarm音量試し鳴らし";
   const KEY="watchAlarm.v1";
   const sample={alarms:[
     {id:"s1",day:"月",time:"06:00",label:"起床",on:true},
@@ -897,12 +900,12 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     soundVolPct:st.snd.vol
   });
   /* データをクリップボードに入れてショートカットを起動する（onSent：起動直前の処理、onFail：失敗の表示） */
-  function sendPayload(pl,onSent,onFail,shortcutName){
+  function sendPayload(pl,onSent,onFail,shortcutName,skipCompletion=false){
     pl.completionMessage=pl.bulkStage==="delete"?"削除完了しました\n作業を続けて下さい":"変更しました";
     const completionToken=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("");
-    pl.completionUrl=`${RELAY_BASE}/publish?message=${completionToken}`;
+    if(!skipCompletion)pl.completionUrl=`${RELAY_BASE}/publish?message=${completionToken}`;
     Object.assign(pl,volFields());
-    if(shortcutName!==VOL_SHORTCUT){
+    if(shortcutName!==VOL_SHORTCUT&&shortcutName!==VOL_TRY_SHORTCUT){
       /* 反映完了の音：音量固定ONならショートカット側でメディア音量を指定％にするためWAVは一定振幅(95%)、OFFならWAV振幅で調整 */
       const wavPct=st.snd.on&&st.snd.vol>0?(st.snd.lock?95:st.snd.vol):0;
       pl.sound=wavPct>0?sndWav(st.snd.kind,wavPct):sndWav("silent",0);
@@ -920,7 +923,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
       document.body.removeChild(ta);
     }catch(err){ok=false}
     const go=()=>{
-      try{localStorage.setItem(COMPLETION_PENDING_KEY,JSON.stringify({created:Date.now(),token:completionToken,bulkDelete:pl.bulkStage==="delete"}))}catch(_){}
+      if(!skipCompletion){try{localStorage.setItem(COMPLETION_PENDING_KEY,JSON.stringify({created:Date.now(),token:completionToken,bulkDelete:pl.bulkStage==="delete"}))}catch(_){}}
       onSent();location.href=url;
     };
     if(ok){go();return}
@@ -975,6 +978,11 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   });
   $("alarmVolRange").addEventListener("input",e=>{
     st.alarmVol.vol=clampPct(e.target.value,50);save();renderAlarmVol();
+  });
+  $("alarmVolTry").addEventListener("click",()=>{
+    $("alarmVolMsg").textContent="";
+    const pl={version:1,type:"volumeTry"};
+    sendPayload(pl,()=>{},m=>{$("alarmVolMsg").textContent=m},VOL_TRY_SHORTCUT,true);
   });
   $("alarmVolApply").addEventListener("click",()=>{
     $("alarmVolMsg").textContent="";
@@ -1145,7 +1153,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-23-vol1";
+  const APP_VER="2026-12-23-vol2";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
