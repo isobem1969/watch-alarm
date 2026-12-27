@@ -891,10 +891,13 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     const msg=mirror?`全${pl.alarms.length}件を完全同期に送ります。Watch Alarmにないアラームは削除されます。`:`${pl.alarms.length}件の作成・ON/OFFと${pl.removed.length}件の削除を時計アプリに送ります。`;
     sendPayload(pl,()=>{st.dirty=false;st.removed=[];st.synced=snapOf(st.alarms);render();toast(msg)},toast);
   }
+  /* iOS「アラームとタイマー」スライダー位置(0〜100%)とショートカット内部値(0〜1)の実測ズレ補正
+     実測(2026-12-28 iPhone 17): 送信0.20→1.6%, 0.35→17.3%, 0.50→33.2%, 1.00→100% (RMSE 0.59%) */
+  const mapAlarmVol=pct=>pct<=0?0:Number(Math.min(1,0.172+0.828*Math.pow(pct/100,1/1.17)).toFixed(3));
   /* 音量設定の共通フィールド（0〜1の小数と0〜100の整数を両方渡す） */
   const volFields=()=>({
     alarmLock:st.alarmVol.lock?1:0,
-    alarmVol:Number((st.alarmVol.vol/100).toFixed(2)),
+    alarmVol:mapAlarmVol(st.alarmVol.vol),
     alarmVolPct:st.alarmVol.vol,
     soundOn:st.snd.on?1:0,
     soundLock:st.snd.lock?1:0,
@@ -1242,7 +1245,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-27-vol5";
+  const APP_VER="2026-12-28-vol6";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
