@@ -1008,17 +1008,21 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     let m=0;for(const v of x)m=Math.max(m,Math.abs(v));if(m>0)for(let i=0;i<x.length;i++)x[i]/=m;
     return x;
   }
-  function sndWav(kind,volPct){
+  function sndWavBytes(kind,volPct){
     const pct=clampPct(volPct,55);
-    const ck=kind+"_"+pct;if(sndCache[ck])return sndCache[ck];
-    const ks=Object.keys(sndCache);if(ks.length>12)delete sndCache[ks[0]];
     const silent=kind==="silent"||pct<=0;
     const x=silent?new Float32Array(Math.floor(SND_RATE*0.15)):sndWave(kind),g=silent?0:Math.min(0.98,pct/100),n=x.length;
     const buf=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)buf.setUint8(o+i,s.charCodeAt(i))};
     w(0,"RIFF");buf.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);
     buf.setUint32(24,SND_RATE,true);buf.setUint32(28,SND_RATE*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);w(36,"data");buf.setUint32(40,n*2,true);
     for(let i=0;i<n;i++)buf.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(x[i]*g*32767))),true);
-    const u=new Uint8Array(buf.buffer);let bin="";for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+    return new Uint8Array(buf.buffer);
+  }
+  function sndWav(kind,volPct){
+    const pct=clampPct(volPct,55);
+    const ck=kind+"_"+pct;if(sndCache[ck])return sndCache[ck];
+    const ks=Object.keys(sndCache);if(ks.length>12)delete sndCache[ks[0]];
+    const u=sndWavBytes(kind,pct);let bin="";for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
     return sndCache[ck]=btoa(bin);
   }
   function renderSnd(){
@@ -1056,13 +1060,21 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
   $("sndLockSeg").addEventListener("click",e=>{const b=e.target.closest("button[data-slock]");if(!b)return;st.snd.lock=b.dataset.slock==="on";save();renderSnd()});
   $("sndVolRange").addEventListener("input",e=>{st.snd.vol=clampPct(e.target.value,35);if(sndGain)sndGain.gain.value=Math.max(0,Math.min(1,st.snd.vol/100));save();renderSnd()});
   $("sndKind").addEventListener("change",()=>{stopSndTry();st.snd.kind=$("sndKind").value;if(st.snd.kind==="custom"&&!sndCustom())$("sndFile").click();save();renderSnd()});
-  let sndTrying=false,sndCtx=null,sndSrc=null,sndGain=null;
+  let sndTrying=false,sndCtx=null,sndSrc=null,sndGain=null,sndEl=null,sndBlobUrl=null,sndGen=0;
   function renderSndTry(){
     const b=$("sndTry");
     b.classList.toggle("is-playing",sndTrying);
     b.textContent=sndTrying?"鳴らしてみる（ON/OFF） 停止":"鳴らしてみる（ON/OFF）";
   }
+  function releaseSndBlob(){
+    if(sndBlobUrl){try{URL.revokeObjectURL(sndBlobUrl)}catch(_){}sndBlobUrl=null}
+  }
   function stopSndTry(){
+    sndGen++;
+    if(sndEl){
+      try{sndEl.onended=null;sndEl.onerror=null;sndEl.pause();sndEl.currentTime=0}catch(_){}
+    }
+    releaseSndBlob();
     if(sndSrc){
       const cur=sndSrc;sndSrc=null;
       try{cur.onended=null;cur.stop();cur.disconnect()}catch(_){}
@@ -1073,35 +1085,61 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
     }
     if(sndTrying){sndTrying=false;renderSndTry()}
   }
+  function playViaAudioCtx(gen){
+    try{
+      if(navigator.audioSession){try{navigator.audioSession.type="playback"}catch(_){}}
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)throw new Error("AudioContext unavailable");
+      if(!sndCtx||sndCtx.state==="closed")sndCtx=new AC();
+      const startBuf=()=>{
+        if(gen!==sndGen)return;
+        const wave=sndWave(st.snd.kind);
+        const abuf=sndCtx.createBuffer(1,wave.length,SND_RATE);
+        abuf.getChannelData(0).set(wave);
+        const src=sndCtx.createBufferSource();
+        src.buffer=abuf;
+        const gain=sndCtx.createGain();
+        gain.gain.value=Math.max(0,Math.min(1,st.snd.vol/100));
+        src.connect(gain);
+        gain.connect(sndCtx.destination);
+        sndSrc=src;sndGain=gain;
+        src.onended=()=>{if(sndSrc===src)stopSndTry()};
+        src.start(0);
+      };
+      if(sndCtx.state!=="running"){
+        const p=sndCtx.resume();
+        if(p&&p.then){p.then(startBuf,()=>{if(gen===sndGen){stopSndTry();$("sndMsg").textContent="再生できませんでした。iPhoneのメディア音量を上げてお試しください。"}})}
+        else startBuf();
+      }else startBuf();
+    }catch(_){
+      if(gen===sndGen){stopSndTry();$("sndMsg").textContent="再生できませんでした。iPhoneのメディア音量を上げてお試しください。"}
+    }
+  }
   $("sndTry").addEventListener("click",()=>{
     $("sndMsg").textContent="";
     if(sndTrying){stopSndTry();return}
     if(st.snd.vol<=0){$("sndMsg").textContent="音量が0%のため無音です。スライダーを上げてお試しください。";return}
+    if(navigator.audioSession){try{navigator.audioSession.type="playback"}catch(_){}}
+    const gen=++sndGen;
+    sndTrying=true;renderSndTry();
     try{
-      const AC=window.AudioContext||window.webkitAudioContext;
-      if(!AC)throw new Error("AudioContext unavailable");
-      if(!sndCtx||sndCtx.state==="closed")sndCtx=new AC();
-      if(sndCtx.state==="suspended"){const p=sndCtx.resume();if(p&&p.catch)p.catch(()=>{})}
-      const wave=sndWave(st.snd.kind);
-      const abuf=sndCtx.createBuffer(1,wave.length,SND_RATE);
-      abuf.getChannelData(0).set(wave);
-      const src=sndCtx.createBufferSource();
-      src.buffer=abuf;
-      const gain=sndCtx.createGain();
-      gain.gain.value=Math.max(0,Math.min(1,st.snd.vol/100));
-      src.connect(gain);
-      gain.connect(sndCtx.destination);
-      sndSrc=src;
-      sndGain=gain;
-      sndTrying=true;
-      renderSndTry();
-      src.onended=()=>{
-        if(sndSrc===src){stopSndTry()}
-      };
-      src.start(0);
-    }catch(err){
-      stopSndTry();
-      $("sndMsg").textContent="画面内で再生できませんでした。iPhoneの消音モードや音量を確認して再度お試しください。";
+      if(!sndEl){sndEl=document.createElement("audio");sndEl.setAttribute("playsinline","");sndEl.preload="auto"}
+      releaseSndBlob();
+      const wav=sndWavBytes(st.snd.kind,st.snd.vol);
+      if(typeof Blob!=="undefined"&&typeof URL!=="undefined"&&URL.createObjectURL){
+        sndBlobUrl=URL.createObjectURL(new Blob([wav],{type:"audio/wav"}));
+        sndEl.src=sndBlobUrl;
+      }else{
+        sndEl.src="data:audio/wav;base64,"+sndWav(st.snd.kind,st.snd.vol);
+      }
+      sndEl.currentTime=0;
+      sndEl.onended=()=>{if(gen===sndGen)stopSndTry()};
+      sndEl.onerror=()=>{if(gen===sndGen){releaseSndBlob();playViaAudioCtx(gen)}};
+      const p=sndEl.play();
+      if(p&&p.catch){p.catch(()=>{if(gen===sndGen){releaseSndBlob();playViaAudioCtx(gen)}})}
+    }catch(_){
+      releaseSndBlob();
+      playViaAudioCtx(gen);
     }
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSndTry()});
@@ -1204,7 +1242,7 @@ html.rotL .home,html.rotR .home{padding:calc(max(env(safe-area-inset-left,0px),e
 /* 更新検知：同時取得を避け、更新先を指定して一度だけ読み込む。
    強制終了後も同じ版への再読み込みを繰り返さず、編集中は保留する。 */
 (()=>{
-  const APP_VER="2026-12-27-vol4";
+  const APP_VER="2026-12-27-vol5";
   const RELOAD_KEY="watchAlarm.versionReloadGuard";
   let last=0,inFlight=false;
   function canReload(){
